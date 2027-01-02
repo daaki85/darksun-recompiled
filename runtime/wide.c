@@ -28,6 +28,7 @@
 #include "wide_still.h"
 #include "wide_fade.h"
 #include "host_names.h"
+#include "sound_place.h"
 #include <SDL.h>
 #include <setjmp.h>
 #include <stdlib.h>
@@ -2507,6 +2508,7 @@ void wide_flight_step(CPU *cpu)
  * A new area, zoom or region, or no good fit, keeps the variable. */
 static void start_glide(int may, int dx, int dy)
 {
+    sound_place_picture(world_left + crop_w/2, world_top + crop_h/2, crop_w);      /* (the sounds come from their places in it) */
     uint64_t now = host_us();
     if (!may || (!dx && !dy) || abs(dx) > GLIDE_MOST || abs(dy) > GLIDE_MOST) {
         glide_x = glide_y = 0;

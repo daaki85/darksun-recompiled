@@ -85,6 +85,39 @@ def name_of(lin):
     return f'{TAG}_fn_{lin:05X}'
 
 
+# The games play every digital effect through one routine, called from a dozen and a half places; the program plays the effect from
+# where it is on the map (runtime/sound_place.c), so each of them says who it is first: the routine (in DSUN.EXE),
+# and where the calling function's frame has the figure or the spot (sound_place.h's numbers). A call left out is a menu's.
+# (The callers and their frames: ElWardoLoco's decompile of the games.)
+SOUND_ASKED, SOUND_LANDS = 0, 6
+SOUND_ROUTINE = {False: 0x1F05F, True: 0x22212}
+SOUND_FROM = {                                  # sequel: (the calling function's first byte, its end, who)
+    False: ((0x1FB03, 0x1FB12, 7), (0x24F1F, 0x25255, 1), (0x5883A, 0x58C52, 5), (0x7511B, 0x756A7, 2),
+            (0x77862, 0x77A21, 4), (0x78C19, 0x78FFA, 2), (0x81C90, 0x81E21, 2)),
+    True: ((0x23100, 0x2310F, 7), (0x28B60, 0x29158, 1), (0x5CE80, 0x5D37D, 5), (0x6500F, 0x654BC, 2),
+           (0x7E32C, 0x7E907, 2), (0x80CDB, 0x80ECE, 4), (0x89D95, 0x8A191, 2), (0x8A191, 0x8A368, 2), (0x8E950, 0x8EB90, 2),
+           (0x8F4D1, 0x8F76E, 3), (0x8F76E, 0x8F9C3, 2))}
+# (the calls by which a spell's function plays it where it lands, not at its caster)
+SOUND_LANDING = {False: (0x751D7, 0x75374), True: (0x7E488, 0x7E644)}
+
+
+def sound_calls(img, res_base, sequel):
+    """(the sound routine's linear address, {a call to it, linear: who}); (None, {}) in a game whose routine isn't there."""
+    header = 0x5200 if sequel else 0x5400
+    routine = res_base + SOUND_ROUTINE[sequel] - header
+    if img.mem[routine:routine+3] != bytes.fromhex('55 8b ec'):
+        return None, {}
+    who = {}
+    for first, end, kind in SOUND_FROM[sequel]:
+        delta = next((m['seg'] * 16 - m['file'] for m in img.layout['modules'] if m['seg'] and m['file'] <= first < m['file'] + m['size']),
+                     res_base - header)
+        for at in range(first, end):
+            if img.mem[delta+at] == 0x9A and int.from_bytes(img.mem[delta+at+1:delta+at+3], 'little') + \
+                    int.from_bytes(img.mem[delta+at+3:delta+at+5], 'little') * 16 == routine:
+                who[delta+at] = SOUND_LANDS if at in SOUND_LANDING[sequel] else kind
+    return routine, who
+
+
 class SiteLifter(Lifter):
     """The mod's INT sites: the helper's handler may step over data after the
     INT, or send the game on elsewhere by changing the return address in the
@@ -93,12 +126,13 @@ class SiteLifter(Lifter):
     they differ, jumps there through a switch over the function's labels (or
     dispatches, for an address outside the function)."""
 
-    def __init__(self, known_funcs, sites, seg, real_returns=False, real_ret_sites=(), far_call=None):
+    def __init__(self, known_funcs, sites, seg, real_returns=False, real_ret_sites=(), far_call=None, sounds=None):
         super().__init__(known_funcs=known_funcs)
         self.sites = sites          # function-relative IPs of the INT sites
         self.seg = seg
         self.real_ret_sites = set(real_ret_sites)   # linear return addresses the helper reads off the stack
         self.far_call = far_call    # the helper's routine (linear) that calls the game's far, its address after the call
+        self.sounds = sounds or {}  # a call to the games' sound routine (linear): who asks (SOUND_FROM)
         self.used = False
         # The helper's near calls push their real return address: some of its
         # routines read an argument byte after the call through it (and one
@@ -160,6 +194,10 @@ class SiteLifter(Lifter):
                        'the callee went on elsewhere')
             self.used = True
             return
+        who = self.sounds.get(self.seg * 16 + inst.address)
+        if who is not None:
+            self._emit_label(inst.address)
+            self._emit(f'port_out8(cpu, PORT_SOUND_FROM, {who});', 'who asks for the sound')
         ret_lin = self.seg * 16 + ((inst.address + inst.length) & 0xFFFF)
         if (not self.real_returns and inst.mnemonic == 'call' and inst.op1
                 and inst.op1.type in (OpType.REL16, OpType.FAR) and ret_lin in self.real_ret_sites):
@@ -430,6 +468,9 @@ def main(argv=None):
             for stub in module['stubs']:
                 if stub['stub'] == dlg_stub:
                     panel_hooks[stub['target']] = 2
+    sound_routine, sounds = sound_calls(img, res_base, TAG.startswith('ds2')) if TAG[:3] in ('ds1', 'ds2') else (None, {})
+    if sounds:
+        print(f'  {len(sounds)} calls say who asks for a sound')
     native = {res_base + off: v for off, v in NATIVE.get(exe_size, {}).items()}
     sp_ok = {res_base + off for off in SP_OK.get(exe_size, ())}
     known = {lin: name_of(lin) for lin in funcs}
@@ -576,7 +617,7 @@ def main(argv=None):
         # every INT of the mod's gets the resume check: any handler may move the return address
         sites_here = {i.address for i in insns if i.mnemonic == 'int' and i.op1 and i.op1.disp in img.mod_vectors}
         lf = SiteLifter(known, sites_here, cs, real_returns=(cs in img.tsr_segs),
-                        real_ret_sites=real_ret, far_call=img.far_call)
+                        real_ret_sites=real_ret, far_call=img.far_call, sounds=sounds)
         lf.dispatch = True
         lf.far_base = 0
         lf.iret_frame = True
@@ -723,6 +764,8 @@ def main(argv=None):
             # Observe the far-call arguments before the original prologue.
             body = body.replace(f'void {name}(CPU *cpu)\n{{',
                                 f'void {name}(CPU *cpu)\n{{\n    port_out8(cpu, PORT_WIDE_TEXT, {panel_hooks[lin]});', 1)
+        if lin == sound_routine:
+            body = body.replace(f'void {name}(CPU *cpu)\n{{', f'void {name}(CPU *cpu)\n{{\n    port_out8(cpu, PORT_SOUND_FROM, {SOUND_ASKED});', 1)
         for addr, site in shop_waits.items():
             if addr-cs*16 in f['ips']:
                 mark = f'L_{name}_{addr-cs*16:06X}:;'

@@ -4,6 +4,11 @@ What changed, newest first. The dates are the commits'.
 
 ## Unreleased
 
+**Stereo sound and an underground echo**, in both games. Attacks, screams and spells are heard from their side of the picture, and those farther away are
+quieter. Sounds echo a little in caves, mines, tunnels and sewers. `stereo=0` and `echo=0` in `dsun.ini` turn them off, or the mod's Options tab. Each game is
+built again once. ElWardoLoco's decompile gave the list of the places that play a sound. **Dev**: `runtime/sound_place.c`, `PORT_SOUND_FROM` (`SOUND_FROM` in
+`tools/lift.py`), `DS_BUILD_CODE` 6, `DS_SOUND_STATS=1`; test `sound_place`. ([How it works](docs/DESIGN.md#where-a-sound-comes-from).)
+
 **Docs: which key stops the animations.** F6, with the mod in both games and in Wake of the Ravager without it. Shattered Lands without the mod has them on A,
 since its F6 only draws the view again, as in the original (issue 549). The villagers at work never stop, in the original too.
 
