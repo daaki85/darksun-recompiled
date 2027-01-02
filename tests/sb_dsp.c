@@ -13,6 +13,7 @@ int sb_port_out(uint16_t port, uint8_t v);
 int16_t sb_sample(unsigned out_rate);
 
 /* what sb.c needs of the rest of the program */
+void sound_place_start(void) { }                     /* (sound_place.c has a test of its own) */
 static CPU cpu;
 CPU *g_cpu = &cpu;
 static uint32_t code_base[DS_CODE_N];

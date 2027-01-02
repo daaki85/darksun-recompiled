@@ -16,6 +16,7 @@
  * DOSBox's with the same loudest sample).
  */
 #include "runtime.h"
+#include "sound_place.h"
 #include <string.h>
 
 #define SB_BASE 0x220
@@ -57,6 +58,7 @@ static void dma_reload(int ch)
 static void start_play(int autoinit)
 {
     dsp.playing = 1; dsp.autoinit = autoinit; dsp.paused = 0;
+    sound_place_start();
     dsp.block_left = dsp.block + 1;
     trace("[sb] play %s, block %u, %u Hz, DMA %05X x %d\n", autoinit ? "auto-init" : "single",
           dsp.block + 1, 1000000u / (256u - dsp.tc), dma.cur[SB_DMA], dma.left[SB_DMA]);

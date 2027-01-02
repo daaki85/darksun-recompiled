@@ -36,6 +36,7 @@ const GameDesc *g_game = &game;
 CPU *g_cpu;
 int wide_drawing, g_disc_drive;
 int fight_text_host(void) { return 0; }
+void sound_place_event(CPU *cpu, int from) {}
 int panel_event_begin(CPU *cpu, int off_log) { return 0; }
 void panel_event_end(CPU *cpu, int was) {}
 const char *g_cd_dir, *g_disc_dir;

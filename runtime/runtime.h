@@ -104,6 +104,7 @@ enum { HP_BLIT, HP_SHOWN, HP_PSEG, HP_PAGE, HP_POINTER_DS, HP_OFF, HP_SEG, HP_TO
 #define PORT_PICTURE_STORE 0x0D57    /* out 1: the game is putting a picture in its memory, 0: done */
 #define PORT_FLIGHT_STEP 0x0D58      /* out: a missile or a spell's bolt was drawn a step on */
 #define PORT_DAMAGE_BURST 0x0D55     /* out 1: a blow's burst with its damage is being drawn, 0: done */
+#define PORT_SOUND_FROM 0x0D54       /* out: who asks for the sound that comes next (sound_place.h's numbers) */
 #define PORT_POINTER_TAG 0x0D5B      /* out 1: the game's pointer routine entered, 0: left */
 extern const GameDesc *g_game;                /* the one running */
 /* A button of the start-up picker. MOD: the Obsidian Edition's. STATE: PICK_BUILD or PICK_LAUNCH, the

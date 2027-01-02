@@ -11,6 +11,7 @@
  */
 #include "runtime.h"
 #include "opl3.h"
+#include "sound_place.h"
 #include <SDL.h>
 #include <string.h>
 
@@ -76,8 +77,9 @@ static void render(int16_t *out, int frames)
           uint64_t gains = __atomic_load_n(&g_gains, __ATOMIC_RELAXED);
           int voice_l = (int)(gains & 0xFFFF), voice_r = (int)(gains >> 16 & 0xFFFF),
               fm_l = (int)(gains >> 32 & 0xFFFF), fm_r = (int)(gains >> 48);
-          int l = out[2 * i] * FM_SCALE * fm_l / 8192 + d * voice_l / 8192 + cl + ml + gl,
-              r = out[2 * i + 1] * FM_SCALE * fm_r / 8192 + d * voice_r / 8192 + cr + mr + gr;
+          int dl, dr; sound_place_mix(d * voice_l / 8192, d * voice_r / 8192, &dl, &dr);     /* (from its place on the map, and its echo) */
+          int l = out[2 * i] * FM_SCALE * fm_l / 8192 + dl + cl + ml + gl,
+              r = out[2 * i + 1] * FM_SCALE * fm_r / 8192 + dr + cr + mr + gr;
           out[2 * i] = (int16_t)(l > 32767 ? 32767 : l < -32768 ? -32768 : l);
           out[2 * i + 1] = (int16_t)(r > 32767 ? 32767 : r < -32768 ? -32768 : r); }
     }

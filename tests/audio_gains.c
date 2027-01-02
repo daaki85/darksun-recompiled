@@ -34,6 +34,8 @@ int sb_port_out(uint16_t port, uint8_t v);
 /* ---- what the three files need of the rest of the program ---------------------------- */
 static uint64_t pc_us = 10000000;                   /* the PC's clock (this thread's alone) */
 uint64_t host_us(void) { return pc_us; }
+const GameDesc *g_game;                             /* (sound_place.c: no game says where a sound is, so all stay in the middle) */
+int recomp_mem_read8(CPU *c, uint32_t at, uint8_t *v) { (void)c; (void)at; (void)v; return 0; }
 void trace(const char *fmt, ...) { (void)fmt; }
 static CPU cpu;
 CPU *g_cpu = &cpu;
