@@ -252,7 +252,7 @@ shows at its usual size over the darkened map. The title, the main menu and the 
 - **Soft shadows and dust**, and figures that you can half see through when they hide.
 - **The party's colors from Shattered Lands** in *Wake of the Ravager*, and a lighter map there.
 - **Magic items that shine in new ways**, and talk faces and inventory paintings in many more colors.
-- **The combat log** at the bottom right. Hold **Alt** to see everything in the picture that you can use, and click a name to go to it.
+- **The combat log** at the bottom right. It moves to the bottom left when a figure would be under it. Hold **Alt** to see everything in the picture that you can use, and click a name to go to it.
 - **A wide screen for making characters**. Its **SPELLS**, **PSIONICS** and **WEAPONS** buttons open those windows before you click **DONE**.
 
 [The mod's page on the wide view](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/RECOMPILED.md#the-wide-view) shows all this with pictures.
@@ -405,7 +405,7 @@ Start is Enter too, and B closes the page. The other buttons do nothing there.
 
 **To save and play on**, press **F1** on the map, in either game: the save window opens. Pick a slot and name
 the save. **F2** opens the load window. Neither game saves in a fight. With the Obsidian Edition, **F5** saves at
-once. **F9** opens the load window with the newest quick save or autosave chosen ([its saves](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md#saving-and-loading)).
+once. **F9** opens the load window with the newest quick save or autosave chosen, once you have one ([its saves](https://github.com/daaki85/darksun-obsidian-edition/blob/obsidian-edition/obsidian-edition/PLAYING-WITH-THE-MOD.md#saving-and-loading)).
 
 **To save and leave *Shattered Lands***, press **F3** for the exit menu ("Exit: save game?"; without the Obsidian
 Edition, Escape opens it too). Choose SAVE, then pick a slot and name the save. **Saving from that menu closes the program.** To go on, start the
@@ -482,7 +482,8 @@ second. So before you save, load the slot and check that it is your newest game.
 **With Obsidian Loader:**
 
 1. The mod's Loader asks which *Shattered Lands* save to use. Check its date.
-2. If *Wake of the Ravager*'s roster already has characters of the same names, it asks whether to replace them.
+2. If *Wake of the Ravager*'s roster already has characters of the same names, it asks whether to replace them. If two there
+   have the same name, it replaces only the first.
 3. It puts the party into that roster with the mod's items, their kits, chosen weapons, ages and ceramic pieces, and shows what came across. Weapons made
    by a spell stay behind.
 4. Close that window, and the picker is back. Start *Wake of the Ravager* with the Obsidian Edition and **ADD** the characters on its CREATE
