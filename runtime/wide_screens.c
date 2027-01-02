@@ -152,6 +152,25 @@ static unsigned item_powers_count,screens_ds;
 static PowerKey box_item;   /* (the item whose box is up) */
 static int box_item_known;
 
+/* What an item is, where that isn't its name's row: Shattered Lands' spell scrolls and the story's are all named
+ * "Scroll" (issue 579). By type and name, after the powers, as "TXT1"; a Loader before it ends there. */
+typedef struct { uint16_t type,name; char blurb[128]; } ItemText;
+static ItemText item_texts[64];
+static unsigned item_texts_count;
+
+static void read_item_texts(SDL_RWops *file)
+{
+    char mark[4];
+    uint16_t count=0;
+    if (SDL_RWread(file,mark,4,1)!=1 || memcmp(mark,"TXT1",4) || SDL_RWread(file,&count,2,1)!=1) return;
+    while (item_texts_count<count && item_texts_count<sizeof item_texts/sizeof *item_texts) {
+        ItemText *t=&item_texts[item_texts_count];
+        if (SDL_RWread(file,t,sizeof *t,1)!=1) break;
+        t->blurb[127]=0;
+        item_texts_count++;
+    }
+}
+
 static void read_item_powers(SDL_RWops *file)
 {
     char mark[4];
@@ -163,6 +182,7 @@ static void read_item_powers(SDL_RWops *file)
         for (int i=0;i<POWER_ROWS;i++) p->rows[i].label[13]=p->rows[i].value[95]=0;
         item_powers_count++;
     }
+    if (item_powers_count==count) read_item_texts(file);
 }
 
 /* The item the box is being filled for: its number is the filling routine's own argument, [BP+6]
@@ -194,6 +214,14 @@ static const ItemPowers *powers_of_box(void)
     return NULL;
 }
 
+/* The words of the item whose box is up: its type's, or else its name's ROW's. NULL: none. */
+static const char *blurb_of_box(const ItemRow *row)
+{
+    for (unsigned i=0;box_item_known && i<item_texts_count;i++)
+        if (item_texts[i].type==box_item.type && item_texts[i].name==box_item.name) return item_texts[i].blurb;
+    return row && row->blurb[0]?row->blurb:NULL;
+}
+
 static void read_item_rows(void)
 {
     static uint64_t next_read;
@@ -204,7 +232,7 @@ static void read_item_rows(void)
     SDL_RWops *file=SDL_RWFromFile(path,"rb");
     char header[4];
     uint16_t count=0;
-    item_row_count=item_powers_count=0;
+    item_row_count=item_powers_count=item_texts_count=0;
     int version=0;   /* (DSI3 adds the full name; DSI4 gives the trait 224 letters on the
                       * board, its whole effect; a DSI2 Loader's rows end at the blurb) */
     if (file && SDL_RWread(file,header,4,1)==1 && !memcmp(header,"DSI",3) &&
@@ -1916,7 +1944,7 @@ static void item_board(uint32_t *dst,const uint32_t *palette,const uint8_t *src)
     enum { FITS=sizeof fits/sizeof fits[0] };
     const int listing=box_info.count>0, from=top+ITEM_PIC*5+30, width=p.w-88, end=p.y+p.h-40;
     const int bottom=listing?end-24-44-2*BOARD_LINE:item_info_display.y-12;   /* (INFO's heading and names come under it) */
-    BoardWords words={sorted,nsorted,listing?NULL:powers_of_box(),weapon && !listing && weapon->blurb[0]?weapon->blurb:NULL,
+    BoardWords words={sorted,nsorted,listing?NULL:powers_of_box(),listing?NULL:blurb_of_box(weapon),
         weapon?weapon->heading:"",
         weapon && weapon->heading[0]?(listing && weapon->info[0]?weapon->info:weapon->sentence):NULL,
         {left,from,width,bottom-from},item_info_display.x-24-left,listing?bottom:end,ink};

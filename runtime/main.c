@@ -2194,7 +2194,8 @@ int main(int argc, char **argv)
               && !game_built(other, NULL, other_dir))
               g_build_both_offer = sequel ? "Shattered Lands" : "Wake of the Ravager";
           g_game = build_module(g_game, headless, rebuild, &mine);
-          if (!g_game) return 1;
+          /* (Not now: the Loader wrote a crash report for an exit code of 1, mod issue 2121. --build-only keeps it: 0 is "built" there) */
+          if (!g_game) return g_build_not_now && !build_only ? 0 : 1;
           if (g_build_both_chosen) return build_other(g_game, other, other_dir, headless, argv[0]);
           /* its image.bin is the module's own: one from another --build folder (another release of
            * the helper) would not match the code it runs */

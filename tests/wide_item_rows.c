@@ -149,6 +149,37 @@ static void names(void)
     item_row_count = 0;
 }
 
+/* Two things of one name, each with its words (issue 579): the name's row, or what the Loader sent for that type. */
+static void same_name(void)
+{
+    static uint8_t file[6 + 6 + sizeof(ItemText)];
+    static const char *const scroll[] = { "Scroll" };
+    ItemText spell = { 96, 30, "A spell." };
+    memcpy(file, "PWR1\0\0TXT1\1", 12);
+    memcpy(file + 12, &spell, sizeof spell);
+    SDL_RWops *in = SDL_RWFromConstMem(file, sizeof file);
+    item_powers_count = item_texts_count = 0;
+    read_item_powers(in);
+    SDL_RWclose(in);
+    assert(item_texts_count == 1);
+    memset(item_rows, 0, sizeof *item_rows);
+    strcpy(item_rows[0].name, "Scroll"); strcpy(item_rows[0].blurb, "A rolled sheet.");
+    item_row_count = 1;
+    box_item_known = 1; box_item = (PowerKey){ 60, 30, 0, 0, 0 };
+    box(scroll, 1);
+    assert(!strcmp(said, "A rolled sheet.|"));
+    box_item.type = 96;
+    box(scroll, 1);
+    assert(!strcmp(said, "A spell.|"));
+    in = SDL_RWFromConstMem("PWR1\0\0", 6);   /* (a Loader before them) */
+    item_texts_count = 0;
+    read_item_powers(in);
+    SDL_RWclose(in);
+    box(scroll, 1);
+    assert(!item_texts_count && !strcmp(said, "A rolled sheet.|"));
+    box_item_known = 0; item_row_count = 0;
+}
+
 int main(void)
 {
     boxes_back();
@@ -160,6 +191,7 @@ int main(void)
     static const char *const real[] = { "2 handed Bone", "1D12/1D12", "100$", "+1 Impaler", "HEAVY" };
     board(hands, 1); board(labels, 1); board(both, 2); board(thief, 2); board(real, 5);
     powers();
+    same_name();
     puts("Wide item board row tests passed");
     return 0;
 }

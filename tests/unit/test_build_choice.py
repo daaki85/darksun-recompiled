@@ -250,6 +250,39 @@ class Choice(unittest.TestCase):
                                    env=dict(os.environ, DS_LOADER_START=f"{os.getpid()}:{self.root / 'files'}"))
                     self.assertEqual(answer.read_bytes(), b'N')
 
+    @unittest.skipUnless(shutil.which('Xvfb'), 'needs Xvfb')
+    def test_not_now_ends_well(self):
+        """Not now to the question before a first build is the player's choice: exit code 0, where the Loader wrote a crash
+        report for 1 (mod issue 2121). Not with --build-only, whose 0 says that the game is built."""
+        reads, w = os.pipe()
+        screen = subprocess.Popen(['Xvfb', '-displayfd', str(w), '-screen', '0', '1280x800x24', '-nolisten', 'tcp'],
+                                  pass_fds=(w,), stderr=subprocess.DEVNULL)
+        os.close(w)
+        self.addCleanup(screen.wait)
+        self.addCleanup(screen.kill)
+        with open(reads, 'rb') as f:
+            display = ':' + f.readline().decode().strip()
+        for tag in (*MOD, 'ds1', 'ds2'):
+            for only, code in (([], 0), (['--build-only'], 1)):
+                with self.subTest(tag=tag, only=only):
+                    args = ['--game', self.games[MOD[tag][0] if tag in MOD else tag]]
+                    if tag in MOD:
+                        self.mod(tag, b'steady', b'helper 1')
+                        args += ['--cd', self.root / f'mod-{tag}']
+                    with open(self.root / 'log', 'wb') as log:
+                        p = subprocess.Popen([self.exe, *args, *only], cwd=self.root, stderr=log,
+                                             env=dict(os.environ, DISPLAY=display, SDL_VIDEODRIVER='x11'))
+                    try:
+                        # (SDL takes the signal by now and makes a quit event of it: the question's window closed, which is Not now)
+                        self.until(lambda: int(Path(f'/proc/{p.pid}/status').read_text().split('SigCgt:')[1].split()[0], 16) >> 14 & 1)
+                        p.terminate()
+                        self.assertEqual(p.wait(30), code)
+                    finally:
+                        p.kill()
+                        p.wait()
+                    self.assertIn(b'not built (Not now)', (self.root / 'log').read_bytes())
+                    self.assertEqual((self.tools / 'runs').read_text(), '')
+
     def until(self, there):
         end = time.monotonic() + 30
         while not there():
